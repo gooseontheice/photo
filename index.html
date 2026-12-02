@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Photo Collage Printer</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#2b2622;--mute:#7a7068;--acc:#c2410c;--accink:#fff;--line:#e4ddd3;--sh:0 2px 10px rgba(0,0,0,.14);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1a17;--card:#2a2622;--ink:#f1ebe3;--mute:#a79d92;--acc:#f97316;--accink:#1d1a17;--line:#3d3731;--sh:0 2px 10px rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{--bg:#1d1a17;--card:#2a2622;--ink:#f1ebe3;--mute:#a79d92;--acc:#f97316;--accink:#1d1a17;--line:#3d3731;--sh:0 2px 10px rgba(0,0,0,.5)}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"Segoe UI",Roboto,Helvetica,sans-serif;padding-bottom:40px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+main{max-width:720px;margin:0 auto;padding:12px 14px}
+h1{font-size:20px;margin:6px 0 10px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:11px 6px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font-weight:600;font-size:15px}
+.seg button.on{border-color:var(--acc);background:var(--acc);color:var(--accink)}
+.count{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px;font-weight:600}
+.count small{color:var(--mute);font-weight:400}
+.stage{display:flex;justify-content:center;background:var(--line);border-radius:14px;padding:14px}
+#sheets{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;max-width:100%;padding:2px}.pg{flex:none;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--ink)}.pgh{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}.pgh input{width:20px;height:20px;accent-color:var(--acc)}.sheet{position:relative;background:#fff;box-shadow:var(--sh);color:#999}
+.slot{position:absolute;touch-action:none;overflow:visible}
+.slot canvas{width:100%;height:100%;display:block;cursor:grab}
+.slot.empty{border:1.5px dashed #c9c2b8;display:flex;align-items:center;justify-content:center;font-size:13px}
+.slot.dragging{z-index:5;opacity:.85;box-shadow:var(--sh)}
+.warn{position:absolute;right:2px;top:2px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:8px;padding:1px 5px}
+.gl{position:absolute;background:#bbb}
+.hint{color:var(--mute);font-size:13px;margin:8px 2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btn{padding:11px 14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.btn.on{border-color:var(--acc)}
+#gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+@media(min-width:560px){#gallery{grid-template-columns:repeat(5,1fr)}}
+.thumb{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;border:3px solid transparent;background:var(--line);cursor:pointer}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.on{border-color:var(--acc)}
+.thumb b{position:absolute;left:4px;top:4px;background:var(--acc);color:var(--accink);border-radius:12px;min-width:24px;height:24px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.thumb i{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;border-radius:12px;padding:3px 9px;font-size:13px;font-style:normal}
+.empty-msg{grid-column:1/-1;text-align:center;color:var(--mute);padding:26px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:#fff;text-align:center;overflow:auto}
+.modal.show{display:flex}
+#edcv{background:#fff;touch-action:none;border-radius:4px}
+.modal .btn{background:#3a3631;color:#fff;border-color:#4d4740}
+.modal .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+#zoom{width:min(300px,80vw)}
+#saveImg{max-width:90vw;max-height:65vh;background:#fff}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:99;display:none;max-width:88vw;text-align:center}
+#printArea{display:none}
+@media print{:root{padding:0}body{padding:0;background:#fff}body>*:not(#printArea){display:none!important}body::before{display:none}#printArea{display:block}#printImg{display:block}}
+</style><style id="pstyle"></style></head>
+<body><main>
+<h1>Photo Collage Printer</h1>
+<div class="seg" id="seg"><button data-p="p46">4×6″ · 4 photos</button><button data-p="letter">Letter · 12 photos</button></div>
+<div class="count"><span id="cnt"></span><small>Photos print at 1.9″ × 2.85″</small></div>
+<div class="stage"><div id="sheets"></div></div>
+<div class="hint">Select as many photos as you like and they fill new sheets automatically. Tap a photo on a sheet to zoom and crop it, or drag it onto another slot on the same sheet to swap. Untick a sheet to leave it out of printing and saving.</div>
+<div class="row">
+<label class="btn pri" for="file">+ Add photos</label><input id="file" type="file" accept="image/*" multiple hidden>
+<button class="btn" id="rep">Repeat last photo</button>
+<button class="btn" id="clr">Clear</button>
+<button class="btn" id="gd">Cut guides: off</button>
+</div>
+<div class="row"><button class="btn pri" id="prt">Print</button><button class="btn" id="sv">Save image</button></div>
+<div class="hint">To print: save the image, open it in Photos or your browser, then print at actual size (100%, not “fit to page”) with quality “Best” or “Photo” and margins “None” or “Borderless”. Photos stay on your device.</div>
+<div id="gallery"></div>
+</main>
+
+<div class="modal" id="ed">
+<div id="edinfo" style="font-size:14px"></div>
+<canvas id="edcv" width="380" height="570"></canvas>
+<input type="range" id="zoom" min="1" max="5" step="0.01" value="1" aria-label="Zoom">
+<div class="row" style="justify-content:center;margin:0">
+<button class="btn" id="rot">⟳ Rotate</button><button class="btn" id="fit">Fill</button><button class="btn" id="rst">Reset</button>
+</div>
+<div class="row" style="justify-content:center;margin:0"><button class="btn" id="cancel">Cancel</button><button class="btn pri" id="done">Done</button></div>
+</div>
+
+<div class="modal" id="sv2"><div>Press and hold the image to save it, then print it from your photos.</div><img id="saveImg" alt="Collage sheet"><button class="btn pri" id="svx">Close</button></div>
+<div id="toast"></div>
+<div id="printArea"><img id="printImg" alt=""></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const IN=300,FW=190,FH=285,PW=1.9,PH=2.85,CW=2,CH=3;
+const PAPERS={p46:{w:4,h:6,cols:2,rows:2,n:4,css:"4in 6in",prev:230},letter:{w:8.5,h:11,cols:4,rows:3,n:12,css:"8.5in 11in",prev:300}};
+let paper="p46",guides=false,uid=0,ed=null;
+if(!PAPERS[paper])paper="p46";
+const photos=[],sheets={p46:[],letter:[]},incl={p46:{},letter:{}};
+const $=s=>document.querySelector(s),byId=id=>photos.find(p=>p.id===id);
+const newCrop=()=>({rot:0,zoom:1,px:0,py:0,fit:false});
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
+
+function slotRect(p,i){const P=PAPERS[p],ox=(P.w-P.cols*CW)/2,oy=(P.h-P.rows*CH)/2,c=i%P.cols,r=Math.floor(i/P.cols);return{x:ox+c*CW+(CW-PW)/2,y:oy+r*CH+(CH-PH)/2}}
+function metrics(ph,c,w,h){const sw=c.rot%2?ph.h:ph.w,sh=c.rot%2?ph.w:ph.h;const b=c.fit?Math.min(w/sw,h/sh):Math.max(w/sw,h/sh);return{sw,sh,s:b*c.zoom}}
+function clampCrop(ph,c){const{sw,sh,s}=metrics(ph,c,FW,FH),lx=Math.max(0,(sw*s-FW)/2)/FW,ly=Math.max(0,(sh*s-FH)/2)/FH;c.px=Math.max(-lx,Math.min(lx,c.px));c.py=Math.max(-ly,Math.min(ly,c.py))}
+function drawPhoto(ctx,ph,c,w,h){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);if(!ph)return;const{s}=metrics(ph,c,w,h);ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();ctx.translate(w/2+c.px*w,h/2+c.py*h);ctx.rotate(c.rot*Math.PI/2);ctx.scale(s,s);ctx.drawImage(ph.img,-ph.w/2,-ph.h/2);ctx.restore()}
+const dpi=(ph,c)=>100/metrics(ph,c,FW,FH).s;
+
+function renderSheet(){
+  const P=PAPERS[paper],S=sheets[paper],sh=$("#sheet");
+  sh.style.aspectRatio=P.w+"/"+P.h;sh.style.width=P.prev+"px";sh.innerHTML="";
+  for(let i=0;i<P.n;i++){
+    const r=slotRect(paper,i),d=document.createElement("div");d.className="slot";d.dataset.i=i;
+    Object.assign(d.style,{left:r.x/P.w*100+"%",top:r.y/P.h*100+"%",width:PW/P.w*100+"%",height:PH/P.h*100+"%"});
+    const s=S[i];
+    if(s){const ph=byId(s.pid),cv=document.createElement("canvas");cv.width=152;cv.height=228;drawPhoto(cv.getContext("2d"),ph,s.crop,152,228);d.appendChild(cv);
+      if(dpi(ph,s.crop)<150){const w=document.createElement("span");w.className="warn";w.textContent="Low res";d.appendChild(w)}}
+    else{d.classList.add("empty");d.textContent=i+1}
+    sh.appendChild(d)}
+  if(guides&&paper==="letter"){
+    const ox=(P.w-P.cols*CW)/2,oy=(P.h-P.rows*CH)/2;
+    for(let k=0;k<=P.cols;k++)line(sh,(ox+k*CW)/P.w*100,oy/P.h*100,0.3,P.rows*CH/P.h*100,true);
+    for(let k=0;k<=P.rows;k++)line(sh,ox/P.w*100,(oy+k*CH)/P.h*100,P.cols*CW/P.w*100,0.3,false)}
+}
+function line(sh,x,y,w,h,v){const d=document.createElement("div");d.className="gl";Object.assign(d.style,{left:x+"%",top:y+"%",width:v?"1px":w+"%",height:v?h+"%":"1px",pointerEvents:"none"});sh.appendChild(d)}
+
+function renderGallery(){
+  const g=$("#gallery"),S=sheets[paper],P=PAPERS[paper];g.innerHTML="";
+  if(!photos.length){g.innerHTML='<div class="empty-msg">Tap “Add photos” to begin.</div>';return}
+  photos.forEach(p=>{
+    const idx=[];S.forEach((s,i)=>{if(s.pid===p.id)idx.push(i)});
+    const d=document.createElement("div");d.className="thumb"+(idx.length?" on":"");
+    d.innerHTML='<img src="'+p.url+'" alt="">'+(idx.length?"<b>"+(idx[0]+1)+(idx.length>1?"×"+idx.length:"")+"</b><i>✎ Crop</i>":"");
+    d.onclick=e=>{
+      if(idx.length){if(e.target.tagName==="I"){openEditor(idx[0]);return}sheets[paper]=S.filter(s=>s.pid!==p.id)}
+      else{S.push({pid:p.id,crop:newCrop()})}
+      renderAll()};
+    g.appendChild(d)})
+}
+function renderAll(){
+  const P=PAPERS[paper],S=sheets[paper];
+  document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",b.dataset.p===paper));
+  renderCounts();
+  $("#gd").style.display=paper==="letter"?"":"none";
+  $("#gd").textContent="Cut guides: "+(guides?"on":"off");$("#gd").classList.toggle("on",guides);
+  
+  renderSheets();renderGallery()
+}
+
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{paper=b.dataset.p;saveSettings();renderAll()});
+$("#file").onchange=e=>{
+  const files=[...e.target.files];
+  files.forEach(f=>{const url=URL.createObjectURL(f),img=new Image();
+    img.onload=()=>{photos.push({id:++uid,url,img,w:img.naturalWidth,h:img.naturalHeight});renderGallery()};
+    img.onerror=()=>toast("Could not open "+f.name);img.src=url});
+  e.target.value=""};
+$("#rep").onclick=()=>{const S=sheets[paper],P=PAPERS[paper];if(!S.length){toast("Select a photo first.");return}
+  const f=S[S.length-1];let add=(P.n-S.length%P.n)%P.n||P.n;while(add--)S.push({pid:f.pid,crop:{...f.crop}});renderAll()};
+$("#clr").onclick=()=>{sheets[paper]=[];renderAll()};
+$("#gd").onclick=()=>{guides=!guides;saveSettings();renderAll()};
+
+/* drag to reorder / tap to edit */
+let drag=null;
+$("#sheets").addEventListener("pointerdown",e=>{const d=e.target.closest(".slot");if(!d||d.classList.contains("empty"))return;drag={el:d,i:+d.dataset.i,x:e.clientX,y:e.clientY,moved:false}});
+addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)>8){drag.moved=true;drag.el.classList.add("dragging")}
+  if(drag.moved)drag.el.style.transform="translate("+dx+"px,"+dy+"px)"});
+addEventListener("pointerup",e=>{if(!drag)return;const{el,i,moved}=drag;drag=null;
+  if(!moved){openEditor(i);return}
+  el.style.pointerEvents="none";const t=document.elementFromPoint(e.clientX,e.clientY),td=t&&t.closest(".slot"),S=sheets[paper];
+  if(td&&+td.dataset.i!==i){const j=+td.dataset.i;if(j<S.length)[S[i],S[j]]=[S[j],S[i]];else S.push(S.splice(i,1)[0])}
+  renderAll()});
+addEventListener("pointercancel",()=>{if(drag){drag=null;renderAll()}});
+
+/* crop editor */
+const ecv=$("#edcv"),ectx=ecv.getContext("2d"),ptrs=new Map();let lastD=0;
+function openEditor(i){
+  const s=sheets[paper][i];if(!s)return;
+  ed={i,c:{...s.crop},ph:byId(s.pid)};
+  const cw=Math.max(150,Math.min(innerWidth-40,(innerHeight-280)*2/3,340));
+  ecv.style.width=cw+"px";ecv.style.height=cw*1.5+"px";
+  $("#ed").classList.add("show");upd()}
+function upd(){
+  if(!ed)return;clampCrop(ed.ph,ed.c);drawPhoto(ectx,ed.ph,ed.c,380,570);
+  $("#zoom").value=ed.c.zoom;$("#fit").textContent=ed.c.fit?"Mode: Fit":"Mode: Fill";
+  const d=Math.round(dpi(ed.ph,ed.c));
+  $("#edinfo").textContent="Drag to move, pinch or slide to zoom · print quality ≈ "+d+" dpi "+(d>=200?"(great)":d>=150?"(okay)":"(low, may look blurry)")}
+function setZoom(z){ed.c.zoom=Math.max(1,Math.min(5,z))}
+const pd=()=>{const a=[...ptrs.values()];return a.length>=2?Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]):0};
+ecv.addEventListener("pointerdown",e=>{ecv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);lastD=pd()});
+ecv.addEventListener("pointermove",e=>{
+  if(!ed||!ptrs.has(e.pointerId))return;const o=ptrs.get(e.pointerId),n=[e.clientX,e.clientY];ptrs.set(e.pointerId,n);
+  if(ptrs.size===1){const r=ecv.getBoundingClientRect();ed.c.px+=(n[0]-o[0])/r.width;ed.c.py+=(n[1]-o[1])/r.height}
+  else if(ptrs.size>=2){const d=pd();if(lastD)setZoom(ed.c.zoom*d/lastD);lastD=d}
+  upd()});
+const pend=e=>{ptrs.delete(e.pointerId);lastD=pd()};
+ecv.addEventListener("pointerup",pend);ecv.addEventListener("pointercancel",pend);
+ecv.addEventListener("wheel",e=>{e.preventDefault();setZoom(ed.c.zoom*Math.exp(-e.deltaY*0.002));upd()},{passive:false});
+$("#zoom").oninput=e=>{setZoom(+e.target.value);upd()};
+$("#rot").onclick=()=>{ed.c.rot=(ed.c.rot+1)%4;ed.c.px=ed.c.py=0;upd()};
+$("#fit").onclick=()=>{ed.c.fit=!ed.c.fit;ed.c.zoom=1;ed.c.px=ed.c.py=0;upd()};
+$("#rst").onclick=()=>{ed.c=newCrop();upd()};
+$("#cancel").onclick=()=>{ed=null;$("#ed").classList.remove("show")};
+$("#done").onclick=()=>{sheets[paper][ed.i].crop=ed.c;ed=null;$("#ed").classList.remove("show");renderAll()};
+
+/* output at 300 dpi */
+function buildCanvas(k){
+  const P=PAPERS[paper],S=sheets[paper].slice(k*PAPERS[paper].n,(k+1)*PAPERS[paper].n),cv=document.createElement("canvas");
+  cv.width=Math.round(P.w*IN);cv.height=Math.round(P.h*IN);
+  const x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,cv.width,cv.height);
+  S.forEach((s,i)=>{const r=slotRect(paper,i);x.save();x.translate(Math.round(r.x*IN),Math.round(r.y*IN));drawPhoto(x,byId(s.pid),s.crop,Math.round(PW*IN),Math.round(PH*IN));x.restore()});
+  if(guides&&paper==="letter"){
+    const ox=(P.w-P.cols*CW)/2*IN,oy=(P.h-P.rows*CH)/2*IN;x.strokeStyle="#aaa";x.lineWidth=1;x.beginPath();
+    for(let k=0;k<=P.cols;k++){x.moveTo(ox+k*CW*IN,oy);x.lineTo(ox+k*CW*IN,oy+P.rows*CH*IN)}
+    for(let k=0;k<=P.rows;k++){x.moveTo(ox,oy+k*CH*IN);x.lineTo(ox+P.cols*CW*IN,oy+k*CH*IN)}
+    x.stroke()}
+  return cv}
+function render(cb){if(!sheets[paper].length){toast("Select at least one photo first.");return}
+  buildCanvas().toBlob(b=>cb(URL.createObjectURL(b)),"image/jpeg",0.97)}
+let dl=null;
+if(window.claude&&claude.use)claude.use("downloads").then(d=>{dl=d}).catch(()=>{});
+function saveSheet(msg){
+  if(!sheets[paper].length){toast("Select at least one photo first.");return}
+  buildCanvas().toBlob(async b=>{
+    const name="collage-"+(paper==="p46"?"4x6":"letter")+".jpg";
+    if(dl){try{await dl.save({filename:name,data:b});toast(msg);return}catch(e){if(e&&e.code==="declined")return}}
+    $("#saveImg").src=URL.createObjectURL(b);$("#sv2").classList.add("show")},"image/jpeg",0.97)}
+$("#prt").onclick=()=>saveSheet("Saved. Open the image, tap Print, and choose "+(paper==="p46"?"4×6″":"Letter")+" at actual size.");
+$("#sv").onclick=()=>saveSheet("Saved.");
+$("#svx").onclick=()=>$("#sv2").classList.remove("show");
+
+function pagesIncl(){const P=PAPERS[paper],L=sheets[paper].length,a=[];for(let k=0;k*P.n<L;k++)if(incl[paper][k]!==false)a.push(k);return a}
+function renderCounts(){const P=PAPERS[paper],L=sheets[paper].length,np=Math.ceil(L/P.n),m=pagesIncl().length;
+  $("#cnt").textContent=L+" photo"+(L===1?"":"s")+" · "+np+" sheet"+(np===1?"":"s");
+  $("#prt").textContent="Print"+(m?" ("+m+" sheet"+(m===1?"":"s")+")":"");
+  $("#sv").textContent="Save image"+(m>1?"s":"")}
+function renderSheets(){
+  const P=PAPERS[paper],S=sheets[paper],np=Math.max(1,Math.ceil(S.length/P.n)),box=$("#sheets");box.innerHTML="";
+  Object.keys(incl[paper]).forEach(k=>{if(+k>=np)delete incl[paper][k]});
+  for(let k=0;k<np;k++){
+    const pg=document.createElement("div");pg.className="pg";
+    const h=document.createElement("label");h.className="pgh";
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=incl[paper][k]!==false;
+    cb.onchange=()=>{incl[paper][k]=cb.checked;renderCounts()};
+    h.append(cb,"Sheet "+(k+1)+" of "+np);pg.appendChild(h);
+    const sh=document.createElement("div");sh.className="sheet";sh.style.aspectRatio=P.w+"/"+P.h;sh.style.width=P.prev+"px";
+    for(let i=0;i<P.n;i++){
+      const g=k*P.n+i,r=slotRect(paper,i),d=document.createElement("div");d.className="slot";d.dataset.i=g;
+      Object.assign(d.style,{left:r.x/P.w*100+"%",top:r.y/P.h*100+"%",width:PW/P.w*100+"%",height:PH/P.h*100+"%"});
+      const s=S[g];
+      if(s){const ph=byId(s.pid),cv=document.createElement("canvas");cv.width=152;cv.height=228;drawPhoto(cv.getContext("2d"),ph,s.crop,152,228);d.appendChild(cv);
+        if(dpi(ph,s.crop)<150){const w=document.createElement("span");w.className="warn";w.textContent="Low res";d.appendChild(w)}}
+      else{d.classList.add("empty");d.textContent=i+1}
+      sh.appendChild(d)}
+    if(guides&&paper==="letter"){
+      const ox=(P.w-P.cols*CW)/2,oy=(P.h-P.rows*CH)/2;
+      for(let q=0;q<=P.cols;q++)line(sh,(ox+q*CW)/P.w*100,oy/P.h*100,0.3,P.rows*CH/P.h*100,true);
+      for(let q=0;q<=P.rows;q++)line(sh,ox/P.w*100,(oy+q*CH)/P.h*100,P.cols*CW/P.w*100,0.3,false)}
+    pg.appendChild(sh);box.appendChild(pg)}
+}
+const jpg=cv=>new Promise(r=>cv.toBlob(r,"image/jpeg",0.97));
+async function doSave(){
+  const ks=pagesIncl();if(!ks.length){toast("Select photos and tick at least one sheet.");return}
+  const tag=paper==="p46"?"4x6":"letter";let n=0;
+  for(const k of ks){const b=await jpg(buildCanvas(k)),name="collage-"+tag+"-"+(k+1)+".jpg";
+    if(dl){try{await dl.save({filename:name,data:b});n++;continue}catch(e){if(e&&e.code==="declined")break}}
+    $("#saveImg").src=URL.createObjectURL(b);$("#sv2").classList.add("show");return}
+  if(n)toast(n+" image"+(n===1?"":"s")+" saved. Print them from Photos at actual size.")}
+async function doPrint(){
+  const ks=pagesIncl();if(!ks.length){toast("Select photos and tick at least one sheet.");return}
+  const P=PAPERS[paper],pa=$("#printArea");pa.innerHTML="";$("#pstyle").textContent="@page{size:"+P.css+";margin:0}";
+  toast("Preparing "+ks.length+" sheet"+(ks.length===1?"":"s")+"…");
+  for(let j=0;j<ks.length;j++){const im=new Image();im.style.cssText="width:"+P.w+"in;height:"+P.h+"in;display:block;"+(j<ks.length-1?"break-after:page;":"");
+    im.src=URL.createObjectURL(await jpg(buildCanvas(ks[j])));try{await im.decode()}catch(e){}pa.appendChild(im)}
+  let ok=false;const f=()=>{ok=true};addEventListener("beforeprint",f,{once:true});
+  try{window.print()}catch(e){}
+  setTimeout(()=>{removeEventListener("beforeprint",f);if(!ok)toast("The print dialog is blocked in this view. Tap Save image, then print from Photos.")},1500)}
+const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=-1;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(~c)>>>0}
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const f of files){const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,f.data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cd.push(c.buffer,nm);off+=30+nm.length+sz}
+  let cs=0;cd.forEach(x=>cs+=x.byteLength);
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e.buffer],{type:"application/zip"})}
+async function saveFile(name,b){
+  if(dl){await dl.save({filename:name,data:b});return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+async function doSave2(){
+  const ks=pagesIncl();if(!ks.length){toast("Select photos and tick at least one sheet.");return}
+  const tag=paper==="p46"?"4x6":"letter";toast("Preparing…");
+  try{
+    if(ks.length===1){await saveFile("collage-"+tag+".jpg",await jpg(buildCanvas(ks[0])))}
+    else{const files=[];for(const k of ks){files.push({name:"collage-"+tag+"-"+(k+1)+".jpg",data:new Uint8Array(await(await jpg(buildCanvas(k))).arrayBuffer())})}
+      await saveFile("collages-"+tag+".zip",makeZip(files))}
+    toast(ks.length>1?"Saved one ZIP with "+ks.length+" images. Open it to get them.":"Saved.")
+  }catch(e){if(!e||e.code!=="declined")toast("Could not save here. Try opening the app in a regular browser.")}}
+$("#prt").onclick=doPrint;$("#sv").onclick=doSave;
+/* settings (paper size, cut guides) saved in Supabase table "photo"; no photos are ever sent */
+let sb=null,rowId=null,saving=Promise.resolve();
+try{sb=window.supabase.createClient("https://svpiefeoocguuzalbwtf.supabase.co","sb_publishable_5cIYNjPRVsO6IttgR6sucg_uv-ss5Vf")}catch(e){}
+async function loadSettings(){
+  if(!sb)return;
+  try{const{data,error}=await sb.from("photo").select("id,paper,guides").order("id").limit(1);
+    if(error)throw error;
+    if(data&&data[0]){rowId=data[0].id;if(PAPERS[data[0].paper])paper=data[0].paper;guides=!!data[0].guides;renderAll()}
+  }catch(e){toast("Could not load saved settings.")}}
+function saveSettings(){
+  if(!sb)return;
+  saving=saving.then(async()=>{
+    try{const v={paper,guides};
+      if(rowId!==null){const{error}=await sb.from("photo").update(v).eq("id",rowId);if(error)throw error}
+      else{const{data,error}=await sb.from("photo").insert(v).select("id");if(error)throw error;rowId=data[0].id}
+    }catch(e){toast("Could not save settings.")}})}
+loadSettings();
+renderAll();
+</script></body></html>
