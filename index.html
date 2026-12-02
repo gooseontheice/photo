@@ -289,7 +289,20 @@ async function doSave2(){
       await saveFile("collages-"+tag+".zip",makeZip(files))}
     toast(ks.length>1?"Saved one ZIP with "+ks.length+" images. Open it to get them.":"Saved.")
   }catch(e){if(!e||e.code!=="declined")toast("Could not save here. Try opening the app in a regular browser.")}}
-$("#prt").onclick=doPrint;$("#sv").onclick=doSave;
+$("#prt").onclick=doPrint;async function doSave3(){
+  const ks=pagesIncl();if(!ks.length){toast("Select photos and tick at least one sheet.");return}
+  const tag=paper==="p46"?"4x6":"letter";toast("Preparing "+ks.length+" image"+(ks.length===1?"":"s")+"\u2026");
+  try{
+    const files=[];
+    for(const k of ks)files.push(new File([await jpg(buildCanvas(k))],"collage-"+tag+"-"+(k+1)+".jpg",{type:"image/jpeg"}));
+    if(dl){for(const f of files)await dl.save({filename:f.name,data:f})}
+    else{
+      if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files})){
+        try{await navigator.share({files});return}catch(e){if(e&&e.name==="AbortError")return}}
+      for(const f of files){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}}
+    toast(files.length+" image"+(files.length===1?"":"s")+" saved.")
+  }catch(e){if(!e||e.code!=="declined")toast("Could not save images.")}}
+$("#sv").onclick=doSave3;
 /* settings (paper size, cut guides) saved in Supabase table "photo"; no photos are ever sent */
 let sb=null,rowId=null,saving=Promise.resolve();
 try{sb=window.supabase.createClient("https://svpiefeoocguuzalbwtf.supabase.co","sb_publishable_5cIYNjPRVsO6IttgR6sucg_uv-ss5Vf")}catch(e){}
